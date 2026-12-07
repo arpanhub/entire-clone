@@ -11,3 +11,9 @@ The five default triage labels are used unchanged (`needs-triage`, `needs-info`,
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Commits
+
+- Every commit is authored by the repo owner's GitHub account. Never add `Co-Authored-By` lines, "Generated with Claude" lines, or any other AI attribution to commit messages, pull requests or issues.
+- Before the first commit on a new clone, check `git config user.email` is the owner's GitHub address (the `users.noreply.github.com` form works). If it is unset or a machine-local address, set it for this repo first, from `gh api user`.
+- Push with the `gh`-authenticated account.

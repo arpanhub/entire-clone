@@ -14,6 +14,6 @@ The user is leaving this device. Get everything needed to continue elsewhere int
    - **Open questions**: decisions waiting on the user.
    - **Tracker**: the wayfinder map and any claimed or in-progress issues, by title with link.
    Keep it under a page. Decisions belong in issues or ADRs; link to them and do not restate them.
-3. Stage the changes and commit with a message that says what was done this session (subject line, then a short body). Do not use a generic message like "pause" or "wip".
+3. Stage the changes and commit with a message that says what was done this session (subject line, then a short body). Do not use a generic message like "pause" or "wip". Follow the Commits rules in `CLAUDE.md`: the owner is the only author, with no AI attribution lines.
 4. Push the current branch (`git push -u origin HEAD`). If the push is rejected, run `git pull --rebase` and push again; if that conflicts, stop and show the user. Never force-push.
 5. Confirm with `git status -sb` that the branch is not ahead of its remote, then tell the user the branch name, the commit, and that it is safe to leave.
