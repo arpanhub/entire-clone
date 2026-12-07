@@ -4,29 +4,37 @@ Updated 2026-12-07.
 
 ## Where we are
 
-Project set up; no code yet. The goal is to build our own version of Entire's agent-session capture, one feature at a time, learning along the way.
+Planning. The wayfinder map is charted on GitHub Issues; no code yet. The goal is to learn how Entire works by cloning its capture CLI, then build something of our own.
 
-- Research on how Entire works is in `docs/research/how-entire-works.md`, with a proposed build order in section 4.
-- The Matt Pocock skills are configured: GitHub Issues as tracker, default triage labels, single-context domain docs (see `CLAUDE.md`).
+- Map: [Map: capture CLI](https://github.com/arpanhub/entire-clone/issues/1). Its Notes hold the decisions made while charting.
+- Terms: `GLOSSARY.md`.
+- First research: `docs/research/how-entire-works.md`.
 
 ## In progress
 
-Nothing.
+Three research tickets were started on 2026-12-07, each writing to its own branch (never merged; read the file on the branch):
+
+- [Forge deep-dive](https://github.com/arpanhub/entire-clone/issues/2): branch `research/forge-deep-dive`
+- [Language options](https://github.com/arpanhub/entire-clone/issues/3): branch `research/language-options`
+- [Release practice](https://github.com/arpanhub/entire-clone/issues/4): branch `research/release-practice`
+
+If a ticket is still open and its branch has no research file, the research did not finish: rerun it.
 
 ## Next step
 
-Chart the wayfinder map:
+Work the map one ticket per session:
 
 ```
-/mattpocock-skills:wayfinder Build my own version of Entire's agent-session capture, one feature at a time, learning as I go. Research is in docs/research/how-entire-works.md.
+/mattpocock-skills:wayfinder https://github.com/arpanhub/entire-clone/issues/1
 ```
+
+Suggested first: [Hands-on with Entire](https://github.com/arpanhub/entire-clone/issues/5), which unblocks two other tickets.
 
 ## Open questions
 
-- Implementation language (Entire's CLI is Go).
-- Faithful rebuild for learning, or our own product that borrows the ideas.
-- Where `/teach` lessons should live (suggested: a separate sibling folder).
+All open decisions are tickets on the map.
 
 ## Tracker
 
-No map or issues yet.
+Open, unblocked: Hands-on with Entire, Name and command, Lesson plan for stage A.
+Blocked: Compatibility with Entire, Language choice, Stage A behaviour.
