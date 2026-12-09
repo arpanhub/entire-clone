@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Entire Works</title>
+<meta name="claude:search" content="An explainer of how Entire, a tool that keeps the AI agent conversation behind each git commit, works on one machine. It follows one real Claude Code session through setup, a commit and the stored checkpoint, with two diagrams, a file table, a table of what a push shares, and a glossary. A single scrolling reference page, like an annotated field guide or lesson notes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one reading column of field notes; diagrams and tables break out to a wider measure. */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #16202b;
+  --muted: #566473;
+  --line: #d3dae1;
+  --entire: #0b6b94;      /* everything Entire adds or does */
+  --entire-soft: #e1f0f6;
+  --hidden: #9a5b0a;      /* things normal git does not show you */
+  --hidden-soft: #fbf0dc;
+  --display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151b; --surface: #17202a; --ink: #e5ecf2; --muted: #95a3b2; --line: #2b3744;
+    --entire: #62c3e8; --entire-soft: #14303d; --hidden: #e3a857; --hidden-soft: #33270f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151b; --surface: #17202a; --ink: #e5ecf2; --muted: #95a3b2; --line: #2b3744;
+  --entire: #62c3e8; --entire-soft: #14303d; --hidden: #e3a857; --hidden-soft: #33270f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 17px/1.6 var(--body);
+}
+main { max-width: 900px; margin: 0 auto; padding: 48px 20px 80px; }
+.col { max-width: 66ch; }
+header { margin-bottom: 40px; }
+.kicker { font: 500 13px/1.4 var(--mono); color: var(--muted); margin: 0 0 12px; }
+h1 { font: 700 clamp(34px, 6vw, 52px)/1.05 var(--display); margin: 0 0 16px; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font: 600 26px/1.2 var(--display); margin: 0 0 12px; letter-spacing: -0.01em; text-wrap: balance; }
+h3 { font: 600 16px/1.3 var(--body); margin: 0 0 4px; }
+p { margin: 0 0 14px; }
+.lede { font-size: 19px; color: var(--muted); }
+section { margin-top: 56px; }
+.step { font: 500 13px/1 var(--mono); color: var(--entire); display: block; margin-bottom: 10px; }
+code, pre, .mono { font-family: var(--mono); font-size: 0.88em; }
+code { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+pre {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  padding: 16px 18px; margin: 16px 0; overflow-x: auto; line-height: 1.55; font-size: 14px;
+}
+pre .add { color: var(--entire); font-weight: 500; }
+pre .dim { color: var(--muted); }
+figure { margin: 24px 0 8px; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+svg { display: block; width: 100%; min-width: 700px; height: auto; color: var(--ink); font-family: var(--body); }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 10px; max-width: 66ch; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 20px 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
+.card p:last-child, .card ul:last-child { margin-bottom: 0; }
+.card ul { margin: 8px 0 0; padding-left: 18px; }
+.card li { margin-bottom: 4px; }
+.tag { display: inline-block; font: 500 12px/1 var(--mono); padding: 5px 8px; border-radius: 999px; margin-bottom: 10px; }
+.tag.e { background: var(--entire-soft); color: var(--entire); }
+.tag.h { background: var(--hidden-soft); color: var(--hidden); }
+.tablewrap { overflow-x: auto; margin: 20px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font: 500 12px/1.3 var(--mono); color: var(--muted); }
+td.num { font-family: var(--mono); font-size: 13px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.file { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+.bar { height: 6px; border-radius: 3px; background: var(--entire); margin-top: 6px; min-width: 2px; }
+.ref { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 6px; font: 500 14px/1 var(--mono); }
+.ref span { padding: 10px 10px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.ref span.k { background: var(--entire-soft); border-color: transparent; color: var(--entire); }
+.legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 20px; font-size: 14px; color: var(--muted); margin: 0 0 14px; padding: 0; list-style: none; }
+.legend b { color: var(--ink); font-weight: 600; }
+.note { border-left: 3px solid var(--hidden); background: var(--hidden-soft); padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 20px 0; }
+.note p:last-child { margin-bottom: 0; }
+dl { margin: 16px 0 0; display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: 0; }
+dt, dd { padding: 11px 0; border-bottom: 1px solid var(--line); margin: 0; }
+dt { font-weight: 600; padding-right: 16px; }
+dd { color: var(--muted); }
+@media (max-width: 520px) { dl { grid-template-columns: 1fr; } dt { border-bottom: 0; padding-bottom: 0; } dd { padding-top: 2px; } }
+ul.todo { padding-left: 20px; margin: 12px 0 0; }
+ul.todo li { margin-bottom: 8px; }
+h3.sub { margin-top: 28px; font-size: 18px; margin-bottom: 8px; }
+ol.seq { padding-left: 22px; margin: 12px 0 16px; }
+ol.seq li { margin-bottom: 10px; padding-left: 4px; }
+ol.seq li::marker { font-family: var(--mono); font-size: 13px; color: var(--entire); }
+footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+a { color: var(--entire); }
+a:focus-visible { outline: 2px solid var(--entire); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+
+<header class="col">
+  <p class="kicker">Field notes · playground session, 8 December 2026 · Entire CLI 0.13.6</p>
+  <h1>How Entire Works</h1>
+  <p class="lede">Git remembers what changed. It forgets the conversation with the AI agent that produced the change. Entire keeps that conversation and ties it to the commit.</p>
+  <p>Everything below was observed in our own throwaway repo, where Claude Code created <code>hello.py</code> and then committed it. Nothing here needs an account or a server.</p>
+</header>
+
+<section>
+  <div class="col">
+    <span class="step">1 · Setup</span>
+    <h2>Entire listens in two places</h2>
+    <p>Running <code>entire enable</code> once in a repo asks two other programs to call Entire whenever something happens. These calls are named <strong>hooks</strong>. Entire has no background process: it only runs when one of them calls it.</p>
+  </div>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 860 330" role="img" aria-label="Claude Code and git each call the entire command through hooks. Entire reads Claude Code's transcript file, keeps private notes inside the .git folder, and stores finished sessions under a hidden git reference.">
+        <defs>
+          <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        </defs>
+        <g fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="20" y="40" width="190" height="70" rx="8"/>
+          <rect x="650" y="40" width="190" height="70" rx="8"/>
+          <rect x="335" y="40" width="190" height="70" rx="8" stroke="var(--entire)" stroke-width="2.5" fill="var(--entire-soft)"/>
+          <line x1="210" y1="75" x2="331" y2="75" marker-end="url(#a1)"/>
+          <line x1="650" y1="75" x2="529" y2="75" marker-end="url(#a1)"/>
+          <rect x="20" y="230" width="230" height="70" rx="8" stroke-dasharray="5 4"/>
+          <rect x="315" y="230" width="230" height="70" rx="8" stroke="var(--hidden)"/>
+          <rect x="610" y="230" width="230" height="70" rx="8" stroke="var(--hidden)"/>
+          <path d="M380 110 L160 226" marker-end="url(#a1)" stroke-dasharray="5 4"/>
+          <line x1="430" y1="110" x2="430" y2="226" marker-end="url(#a1)"/>
+          <path d="M480 110 L700 226" marker-end="url(#a1)"/>
+        </g>
+        <g fill="currentColor" font-size="15" font-weight="600" text-anchor="middle">
+          <text x="115" y="72">Claude Code</text>
+          <text x="745" y="72">git</text>
+          <text x="430" y="72" fill="var(--entire)">entire</text>
+        </g>
+        <g fill="currentColor" font-size="12" text-anchor="middle" opacity="0.8">
+          <text x="115" y="92">the agent</text>
+          <text x="745" y="92">version control</text>
+          <text x="430" y="92">runs only when called</text>
+          <text x="270" y="64">9 hooks</text>
+          <text x="590" y="64">5 hooks</text>
+          <text x="270" y="94">session, prompt,</text>
+          <text x="270" y="109">turn end, subagents</text>
+          <text x="590" y="94">commit message,</text>
+          <text x="590" y="109">after commit, push</text>
+          <text x="232" y="160">reads, never edits</text>
+          <text x="470" y="175">notes progress</text>
+          <text x="640" y="160">saves at commit</text>
+        </g>
+        <g fill="currentColor" font-size="13" font-weight="600" text-anchor="middle">
+          <text x="135" y="258">Claude's own transcript</text>
+          <text x="430" y="258">Private notes</text>
+          <text x="725" y="258">Stored checkpoints</text>
+        </g>
+        <g fill="currentColor" font-size="11.5" text-anchor="middle" font-family="IBM Plex Mono, monospace" opacity="0.8">
+          <text x="135" y="280">~/.claude/projects/…jsonl</text>
+          <text x="430" y="280">.git/entire-sessions/</text>
+          <text x="725" y="280">refs/entire/checkpoints/</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>Entire sits between the agent and git. The dashed box belongs to Claude Code; the two amber boxes are Entire's, and neither shows up in ordinary git commands.</figcaption>
+  </figure>
+
+  <div class="two">
+    <div class="card">
+      <span class="tag e">.claude/settings.json</span>
+      <h3>Claude Code hooks</h3>
+      <p>Nine entries. Each runs <code>entire hooks claude-code &lt;event&gt;</code> when a session starts or ends, when you send a prompt, when Claude stops, and around subagents and skills.</p>
+    </div>
+    <div class="card">
+      <span class="tag e">.git/hooks/</span>
+      <h3>Git hooks</h3>
+      <p>Five one-line scripts: <code>prepare-commit-msg</code>, <code>commit-msg</code>, <code>post-commit</code>, <code>post-rewrite</code>, <code>pre-push</code>. Each calls Entire and ignores any failure, so Entire cannot block a commit.</p>
+    </div>
+  </div>
+  <p class="col">Both sets start with the same guard: if the <code>entire</code> command is missing, do nothing. A teammate without Entire installed is unaffected.</p>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">2 · One session</span>
+    <h2>What happened, minute by minute</h2>
+    <p>The top row is what we did. The bottom row is what Entire did in response, taken from its log and its files.</p>
+  </div>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 920 270" role="img" aria-label="Timeline of the playground session. At 15:27 a prompt starts the session. At 15:28 Claude finishes editing two files and Entire notes them. At 15:45:31 Claude commits, and Entire adds the trailer and saves the checkpoint. At 15:45:34 the turn ends and Entire completes the checkpoint. A push has not been tried yet.">
+        <g stroke="currentColor" stroke-width="1.5" fill="none">
+          <line x1="60" y1="135" x2="700" y2="135"/>
+          <line x1="700" y1="135" x2="860" y2="135" stroke-dasharray="5 4"/>
+          <g opacity="0.35">
+            <line x1="90" y1="100" x2="90" y2="170"/>
+            <line x1="280" y1="100" x2="280" y2="170"/>
+            <line x1="470" y1="100" x2="470" y2="170"/>
+            <line x1="650" y1="100" x2="650" y2="170"/>
+            <line x1="830" y1="100" x2="830" y2="170" stroke-dasharray="4 4"/>
+          </g>
+        </g>
+        <g fill="var(--surface)" stroke="currentColor" stroke-width="1.5">
+          <circle cx="90" cy="135" r="6"/>
+          <circle cx="280" cy="135" r="6"/>
+          <circle cx="650" cy="135" r="6"/>
+          <circle cx="830" cy="135" r="6" stroke-dasharray="3 3"/>
+        </g>
+        <circle cx="470" cy="135" r="9" fill="var(--entire)"/>
+        <g font-size="11.5" font-family="IBM Plex Mono, monospace" fill="currentColor" text-anchor="middle" opacity="0.75">
+          <text x="90" y="24">15:27</text>
+          <text x="280" y="24">15:28</text>
+          <text x="470" y="24">15:45:31</text>
+          <text x="650" y="24">15:45:34</text>
+          <text x="830" y="24">later</text>
+        </g>
+        <g font-size="12.5" fill="currentColor" text-anchor="middle" font-weight="600">
+          <text x="90" y="52">We prompt:</text>
+          <text x="90" y="68">"Create hello.py…"</text>
+          <text x="280" y="52">Claude finishes</text>
+          <text x="280" y="68">editing 2 files</text>
+          <text x="470" y="52">We say "commit this";</text>
+          <text x="470" y="68">Claude commits</text>
+          <text x="650" y="52">Claude's turn</text>
+          <text x="650" y="68">ends</text>
+          <text x="830" y="52">git push</text>
+          <text x="830" y="68">(not tried yet)</text>
+        </g>
+        <g font-size="12.5" fill="var(--entire)" text-anchor="middle">
+          <text x="90" y="198">Opens a session</text>
+          <text x="90" y="214">record</text>
+          <text x="280" y="198">Notes README.md</text>
+          <text x="280" y="214">and hello.py as</text>
+          <text x="280" y="230">touched</text>
+          <text x="470" y="198" font-weight="600">Adds the trailer,</text>
+          <text x="470" y="214" font-weight="600">saves the checkpoint</text>
+          <text x="470" y="230">(72 transcript lines)</text>
+          <text x="650" y="198">Saves it again with</text>
+          <text x="650" y="214">the rest of the</text>
+          <text x="650" y="230">conversation</text>
+          <text x="830" y="198">Would upload</text>
+          <text x="830" y="214">checkpoints with</text>
+          <text x="830" y="230">the code</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>The commit is the only moment Entire writes into git. Before it, Entire only keeps notes. The checkpoint is saved twice because the commit happens in the middle of Claude's turn, so the first save is missing the ending.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">3 · The link</span>
+    <h2>One extra line in the commit message</h2>
+    <p>This is the commit Claude made. Entire added the last line while git was preparing the message. That line is the <strong>checkpoint trailer</strong>, and it is the only trace of Entire in the normal history.</p>
+  </div>
+<pre><span class="dim">commit 550e335   branch add-hello-script</span>
+
+Add hello.py greeting script and README usage section
+
+<span class="add">Entire-Checkpoint: 01M9AJDERN96NP94PBQ3Q1DMD3</span></pre>
+  <p class="col">Entire adds it only when the files being committed overlap the files the session touched. A commit unrelated to the session gets no trailer.</p>
+
+  <div class="col">
+    <h3 class="sub">How Entire added it</h3>
+    <p>Entire did not change git or Claude. Git offers fixed moments during a commit where it will run a script for you, and Entire's two hooks use two of them:</p>
+    <ol class="seq">
+      <li><strong>Claude runs <code>git commit</code>.</strong> Git writes the message into a temporary file.</li>
+      <li><strong>Git runs the <code>prepare-commit-msg</code> hook</strong> and hands it the path to that file. The hook calls Entire.</li>
+      <li><strong>Entire compares two lists:</strong> the files about to be committed, and the files its notes say the session touched. Here both contained <code>README.md</code> and <code>hello.py</code>.</li>
+      <li><strong>They overlap, so Entire makes a new ID</strong> and appends the <code>Entire-Checkpoint:</code> line to the message file. Git then creates the commit with whatever the file now says.</li>
+      <li><strong>Git runs the <code>post-commit</code> hook.</strong> Entire reads Claude's transcript up to this point (72 lines), removes anything that looks like a secret, and saves it as the checkpoint under that same ID.</li>
+    </ol>
+    <p>Entire's log shows steps 4 and 5 in the same second, 15:45:31: "agent commit trailer added", then "session condensed".</p>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">4 · The store</span>
+    <h2>Where the conversation lives</h2>
+    <p>The trailer's ID points to a git <strong>reference</strong>: a named pointer, like a branch, but kept in a namespace that <code>git branch</code> and <code>git log</code> never list.</p>
+  </div>
+
+  <div class="ref" aria-label="Anatomy of the checkpoint reference">
+    <span>refs/entire/checkpoints/</span><span class="k">d3</span><span>/</span><span class="k">01M9AJDERN96NP94PBQ3Q1DMD3</span>
+  </div>
+  <ul class="legend">
+    <li><b>d3</b> is the last two characters of the ID. It spreads checkpoints across folders so no single folder holds thousands.</li>
+    <li><b>The ID</b> is the same 26 characters as in the commit trailer. It sorts by creation time.</li>
+  </ul>
+
+  <p class="col">Inside that reference is a small folder of files. <code>0/</code> means the first session behind this commit; a commit that drew on two sessions would also have <code>1/</code>.</p>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>File</th><th style="text-align:right">Bytes</th><th>What it holds</th></tr></thead>
+      <tbody>
+        <tr><td class="file">0/full.jsonl</td><td class="num">56,640<div class="bar" style="width:100%"></div></td><td>Claude Code's raw transcript, copied as it was.</td></tr>
+        <tr><td class="file">0/transcript.jsonl</td><td class="num">4,783<div class="bar" style="width:8.4%"></div></td><td>Entire's compact version: prompts, replies and token counts in one common format.</td></tr>
+        <tr><td class="file">0/metadata.json</td><td class="num">1,162<div class="bar" style="width:2%"></div></td><td>Details of this session: model, turn, timings, tokens.</td></tr>
+        <tr><td class="file">metadata.json</td><td class="num">929<div class="bar" style="width:1.6%"></div></td><td>Summary of the checkpoint: branch, files touched, how many secrets were redacted (none here).</td></tr>
+        <tr><td class="file">0/prompt.txt</td><td class="num">98<div class="bar" style="width:0.4%"></div></td><td>Only the prompts we typed.</td></tr>
+        <tr><td class="file">0/content_hash.txt</td><td class="num">71<div class="bar" style="width:0.4%"></div></td><td>A fingerprint of the transcript, to detect changes.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <span class="tag h">never committed</span>
+      <h3>Private notes while you work</h3>
+      <p><code>.git/entire-sessions/&lt;session&gt;.json</code> records the session's state: which commit it started from, where Claude's transcript file is, how far Entire has read it, and a running token count.</p>
+    </div>
+    <div class="card">
+      <span class="tag h">ignored by git</span>
+      <h3>Local copies and logs</h3>
+      <p><code>.entire/metadata/</code> holds a working copy of the transcript and <code>.entire/logs/</code> the log. Only <code>.entire/settings.json</code> is meant to be committed.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">5 · Sharing</span>
+    <h2>How other people get the conversation</h2>
+    <p>Being inside <code>.git</code> does not make something private. Everything git stores lives there, including your own commits and branches. The <code>.git</code> folder is the repository; the files you see beside it are one checked-out copy.</p>
+    <p>A push copies chosen parts of <code>.git</code> to the remote. So the question for each thing Entire keeps is whether it is real git data that a push can carry, or a loose file that only sits in the folder.</p>
+  </div>
+
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>What</th><th>Where it sits</th><th>Reaches other people?</th></tr></thead>
+      <tbody>
+        <tr><td>Your code, with the trailer in the commit message</td><td class="file">.git (a commit on a branch)</td><td><strong>Yes</strong>, by an ordinary <code>git push</code>.</td></tr>
+        <tr><td>Checkpoints</td><td class="file">.git (a commit on a hidden reference)</td><td><strong>Yes.</strong> They are git data like any commit. Entire's <code>pre-push</code> hook sends them to the same remote when you push.</td></tr>
+        <tr><td>Hook settings</td><td class="file">.claude/settings.json<br>.entire/settings.json</td><td><strong>Yes</strong>, as normal committed files. A teammate who installs Entire is set up by cloning.</td></tr>
+        <tr><td>Session notes, logs, working copies</td><td class="file">.git/entire-sessions/<br>.entire/logs/, .entire/metadata/</td><td><strong>No.</strong> Loose files that git does not track. They stay on your machine.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="col">
+    <p>A teammate does not receive checkpoints with a plain <code>git pull</code>, because git only fetches branches by default. When they ask Entire about a commit, it reads the ID from the trailer and fetches that one checkpoint from the remote.</p>
+    <p>We have not pushed yet, so the push and fetch steps here come from Entire's documentation and code, not from our own session.</p>
+  </div>
+</section>
+
+<section class="col">
+  <span class="step">6 · Caution</span>
+  <h2>What leaves your machine</h2>
+  <p>Nothing has left ours: the playground has no remote. Once a repo has one, a push uploads checkpoints along with the code.</p>
+  <div class="note">
+    <p><strong>Checkpoints contain your full transcripts.</strong> In a public repo, anyone can read them. Entire removes secrets it recognises before saving, and its own setup message calls that "best effort, not bulletproof".</p>
+    <p>Telemetry was also switched on by default in <code>.entire/settings.json</code>.</p>
+  </div>
+</section>
+
+<section class="col">
+  <span class="step">7 · Words</span>
+  <h2>The vocabulary</h2>
+  <dl>
+    <dt>Agent</dt><dd>The AI coding tool being recorded. Here, Claude Code.</dd>
+    <dt>Session</dt><dd>One continuous conversation between you and the agent.</dd>
+    <dt>Transcript</dt><dd>The agent's own record of a session: prompts, replies and tool calls.</dd>
+    <dt>Hook</dt><dd>A command another program runs for you at a set moment, such as "before a commit".</dd>
+    <dt>Checkpoint</dt><dd>A stored copy of a session's transcript and details, tied to one commit.</dd>
+    <dt>Checkpoint trailer</dt><dd>The line in a commit message that names the commit's checkpoint.</dd>
+    <dt>Reference</dt><dd>A named pointer inside git. Branches are references; so are checkpoints.</dd>
+  </dl>
+</section>
+
+<section class="col">
+  <span class="step">8 · Still to see</span>
+  <h2>What we have not tried yet</h2>
+  <ul class="todo">
+    <li><strong>Reading it back</strong> with <code>entire status</code>, <code>entire checkpoint list</code> and <code>entire checkpoint explain</code>.</li>
+    <li><strong>Work with no commit:</strong> what Entire holds when Claude has edited files and nothing is committed.</li>
+    <li><strong>A commit typed by hand</strong> in the terminal, where Entire asks whether to link the session.</li>
+    <li><strong>A push</strong> to a private remote, to watch the checkpoints upload.</li>
+    <li><strong>Resuming</strong> an old session from its checkpoint.</li>
+  </ul>
+</section>
+
+<footer class="col">
+  Part of the entire-clone learning project. Sizes, times and IDs are from our playground repo; the hook counts are from the files <code>entire enable</code> wrote there.
+</footer>
+
+</main>
+</body>
+</html>

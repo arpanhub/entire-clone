@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a Teammate Gets Your Session</title>
+<meta name="claude:search" content="An explainer of how an AI agent session recorded by Entire travels from one developer's machine to a teammate through a git remote such as GitHub. It walks through a real test in four steps with terminal output, one diagram of three machines, a primer on git references, and a table of who can see what. A single scrolling lesson page, like annotated lab notes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: lab notes in one reading column; the three-machine diagram and terminal blocks break out wider. */
+:root {
+  --bg: #f3f5f7;
+  --surface: #ffffff;
+  --ink: #16202b;
+  --muted: #566473;
+  --line: #d3dae1;
+  --entire: #0b6b94;      /* the checkpoint and everything Entire does */
+  --entire-soft: #e1f0f6;
+  --hidden: #9a5b0a;      /* present but not shown */
+  --hidden-soft: #fbf0dc;
+  --display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151b; --surface: #17202a; --ink: #e5ecf2; --muted: #95a3b2; --line: #2b3744;
+    --entire: #62c3e8; --entire-soft: #14303d; --hidden: #e3a857; --hidden-soft: #33270f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151b; --surface: #17202a; --ink: #e5ecf2; --muted: #95a3b2; --line: #2b3744;
+  --entire: #62c3e8; --entire-soft: #14303d; --hidden: #e3a857; --hidden-soft: #33270f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.6 var(--body); }
+main { max-width: 900px; margin: 0 auto; padding: 48px 20px 80px; }
+.col { max-width: 66ch; }
+header { margin-bottom: 36px; }
+.kicker { font: 500 13px/1.4 var(--mono); color: var(--muted); margin: 0 0 12px; }
+h1 { font: 700 clamp(32px, 6vw, 50px)/1.05 var(--display); margin: 0 0 16px; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font: 600 26px/1.2 var(--display); margin: 0 0 12px; letter-spacing: -0.01em; text-wrap: balance; }
+h3 { font: 600 16px/1.3 var(--body); margin: 0 0 4px; }
+p { margin: 0 0 14px; }
+.lede { font-size: 19px; color: var(--muted); }
+section { margin-top: 56px; }
+.step { font: 500 13px/1 var(--mono); color: var(--entire); display: block; margin-bottom: 10px; }
+code, pre { font-family: var(--mono); font-size: 0.88em; }
+code { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+pre { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 16px 0; overflow-x: auto; line-height: 1.55; font-size: 13.5px; }
+pre .cmd { color: var(--muted); }
+pre .hit { color: var(--entire); font-weight: 500; }
+pre .gap { color: var(--hidden); font-weight: 500; }
+figure { margin: 24px 0 8px; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+svg { display: block; width: 100%; min-width: 720px; height: auto; color: var(--ink); font-family: var(--body); }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 10px; max-width: 66ch; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 20px 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
+.card p:last-child { margin-bottom: 0; }
+.card .name { font: 600 20px/1.2 var(--display); margin: 0 0 6px; }
+.card .role { font: 500 12px/1.3 var(--mono); color: var(--muted); margin: 0 0 10px; }
+ol.keys { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px 24px; font-size: 15px; }
+ol.keys li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; }
+.n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--ink); font: 500 12px/1 var(--mono); }
+.n.e { border-color: var(--entire); color: var(--entire); background: var(--entire-soft); }
+.note { border-left: 3px solid var(--hidden); background: var(--hidden-soft); padding: 14px 18px; border-radius: 0 8px 8px 0; margin: 20px 0; }
+.note p:last-child { margin-bottom: 0; }
+.tablewrap { overflow-x: auto; margin: 20px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; min-width: 540px; font-size: 15px; }
+th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font: 500 12px/1.3 var(--mono); color: var(--muted); }
+.yes { color: var(--entire); font-weight: 600; }
+.no { color: var(--hidden); font-weight: 600; }
+h3.sub { margin-top: 28px; font-size: 18px; margin-bottom: 8px; }
+.card.cmds { margin: 24px 0; max-width: 66ch; }
+.card.cmds pre { background: var(--bg); }
+ul.plain { padding-left: 20px; margin: 12px 0 16px; }
+ul.plain li { margin-bottom: 8px; }
+a { color: var(--entire); }
+a:focus-visible { outline: 2px solid var(--entire); outline-offset: 2px; }
+em { font-style: italic; }
+footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<header class="col">
+  <p class="kicker">Lab notes · tested 8 December 2026 · Entire CLI 0.13.6</p>
+  <h1>How a Teammate Gets Your Session</h1>
+  <p class="lede">Your conversation with the agent travels inside the git repository, on the same push as your code. A teammate with access to the repository can read all of it.</p>
+  <p>We tested this for real: we pushed our playground repo, cloned it as a second person would, and asked for the session. Every terminal block below is output from that test.</p>
+</header>
+
+<section>
+  <div class="col">
+    <span class="step">First · Three different things</span>
+    <h2>Git, GitHub and Entire are separate</h2>
+    <p>Entire was not built by GitHub and does not depend on GitHub. It is built on git, and GitHub happens to be one place git repositories are kept.</p>
+  </div>
+  <div class="three">
+    <div class="card">
+      <p class="name">git</p>
+      <p class="role">a program on your machine</p>
+      <p>Stores history and moves it between machines. It can store and move any data, under any name. It has no website.</p>
+    </div>
+    <div class="card">
+      <p class="name">GitHub</p>
+      <p class="role">a company's servers + a website</p>
+      <p>Keeps a copy of your repository and accepts whatever git pushes. Its website displays part of what it stores: branches, tags, pull requests.</p>
+    </div>
+    <div class="card">
+      <p class="name">Entire</p>
+      <p class="role">another company's tool</p>
+      <p>Uses git to save your agent sessions as git data. Because it is ordinary git data, any git remote will hold it, GitHub included.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">The key idea · References</span>
+    <h2>A reference is a name that points at a commit</h2>
+    <p>Git identifies every commit by a long ID such as <code>f5ec8003280e…</code>. Nobody can remember those, so git lets you attach names to them. Each name is a <strong>reference</strong>, "ref" for short. A branch is a reference. So is a tag. So is an Entire checkpoint.</p>
+    <p>This is git's own term and mechanism. GitHub did not invent it and does not control it.</p>
+    <p>A reference is stored as a tiny file inside <code>.git/refs/</code>. The file's path is the reference's name, and its only content is a commit ID. These are the actual files in our playground:</p>
+  </div>
+<pre><span class="cmd">$ find .git/refs -type f</span>
+.git/refs/heads/main
+.git/refs/heads/add-hello-script
+.git/refs/remotes/origin/main
+.git/refs/remotes/origin/add-hello-script
+<span class="hit">.git/refs/entire/checkpoints/d3/01M9AJDERN96NP94PBQ3Q1DMD3</span>
+
+<span class="cmd">$ cat .git/refs/heads/main</span>
+f5ec8003280ebc781a74951cbab402f720a279b1</pre>
+  <p class="col">The folder a reference sits in says what kind of thing it is:</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Folder</th><th>Meaning</th><th>Who decided</th></tr></thead>
+      <tbody>
+        <tr><td><code>refs/heads/</code></td><td>Branches. <code>refs/heads/main</code> is the full name of the branch you call <code>main</code>.</td><td>Git</td></tr>
+        <tr><td><code>refs/tags/</code></td><td>Tags, such as release versions.</td><td>Git</td></tr>
+        <tr><td><code>refs/remotes/</code></td><td>Your machine's record of where the remote's branches were at the last fetch.</td><td>Git</td></tr>
+        <tr><td><code>refs/entire/</code></td><td>Entire's checkpoints.</td><td>Entire. Git lets any tool create its own folder here.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="col">
+    <p><strong>It is a folder structure, not API routing.</strong> The names look like web addresses because both borrow the look of file paths, but nothing is being routed. Git simply looks the name up and reads the commit ID stored under it.</p>
+    <p>Tools that show "branches" are showing the contents of <code>refs/heads/</code> and nothing else. That one fact explains the rest of this page.</p>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">The whole trip</span>
+    <h2>One session, three places</h2>
+    <p>Each box is a full copy of the repository. The blue shelf is the checkpoint: the stored session behind commit <code>550e335</code>.</p>
+  </div>
+
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 900 350" role="img" aria-label="Three copies of the repository: your machine, the remote, and a teammate's machine. A push sends both the branches and the checkpoint to the remote. A clone brings only the branches to the teammate. The checkpoint reaches the teammate when they ask Entire for it.">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+          <marker id="are" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--entire)"/></marker>
+        </defs>
+        <g font-size="15" font-weight="600" fill="currentColor" text-anchor="middle">
+          <text x="130" y="34">Your machine</text>
+          <text x="450" y="34">The remote (GitHub)</text>
+          <text x="770" y="34">Teammate's machine</text>
+        </g>
+        <g fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="20" y="50" width="220" height="220" rx="10"/>
+          <rect x="340" y="50" width="220" height="220" rx="10"/>
+          <rect x="660" y="50" width="220" height="220" rx="10"/>
+          <rect x="36" y="72" width="188" height="72" rx="6" opacity="0.5"/>
+          <rect x="356" y="72" width="188" height="72" rx="6" opacity="0.5"/>
+          <rect x="676" y="72" width="188" height="72" rx="6" opacity="0.5"/>
+        </g>
+        <g stroke-width="2">
+          <rect x="36" y="166" width="188" height="84" rx="6" fill="var(--entire-soft)" stroke="var(--entire)"/>
+          <rect x="356" y="166" width="188" height="84" rx="6" fill="var(--entire-soft)" stroke="var(--hidden)"/>
+          <rect x="676" y="166" width="188" height="84" rx="6" fill="var(--entire-soft)" stroke="var(--entire)" stroke-dasharray="6 4"/>
+        </g>
+        <g font-size="13" font-weight="600" fill="currentColor">
+          <text x="50" y="98">Branches</text><text x="370" y="98">Branches</text><text x="690" y="98">Branches</text>
+        </g>
+        <g font-size="11.5" font-family="IBM Plex Mono, monospace" fill="currentColor" opacity="0.8">
+          <text x="50" y="122">main, add-hello-script</text>
+          <text x="370" y="122">main, add-hello-script</text>
+          <text x="690" y="122">main, add-hello-script</text>
+        </g>
+        <g font-size="13" font-weight="600" fill="var(--entire)">
+          <text x="50" y="192">Checkpoint</text><text x="370" y="192">Checkpoint</text><text x="690" y="192">Checkpoint</text>
+        </g>
+        <g font-size="11.5" font-family="IBM Plex Mono, monospace" fill="currentColor" opacity="0.8">
+          <text x="50" y="213">01M9AJ…Q1DMD3</text><text x="370" y="213">01M9AJ…Q1DMD3</text><text x="690" y="213">01M9AJ…Q1DMD3</text>
+        </g>
+        <g font-size="12" fill="currentColor">
+          <text x="50" y="236">saved at commit</text>
+          <text x="370" y="236" fill="var(--hidden)" font-weight="600">stored, not shown on site</text>
+          <text x="690" y="236">arrives only when asked for</text>
+        </g>
+        <g fill="none" stroke-width="1.8">
+          <line x1="244" y1="108" x2="334" y2="108" stroke="currentColor" marker-end="url(#ar)"/>
+          <line x1="244" y1="208" x2="334" y2="208" stroke="var(--entire)" marker-end="url(#are)"/>
+          <line x1="564" y1="108" x2="654" y2="108" stroke="currentColor" marker-end="url(#ar)"/>
+          <line x1="564" y1="208" x2="654" y2="208" stroke="var(--entire)" stroke-dasharray="6 4" marker-end="url(#are)"/>
+        </g>
+        <g font-size="12" font-family="IBM Plex Mono, monospace" text-anchor="middle" font-weight="500">
+          <circle cx="286" cy="108" r="12" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/><text x="286" y="112" fill="currentColor">1</text>
+          <circle cx="286" cy="208" r="12" fill="var(--entire-soft)" stroke="var(--entire)" stroke-width="1.5"/><text x="286" y="212" fill="var(--entire)">2</text>
+          <circle cx="606" cy="108" r="12" fill="var(--surface)" stroke="currentColor" stroke-width="1.5"/><text x="606" y="112" fill="currentColor">3</text>
+          <circle cx="606" cy="208" r="12" fill="var(--entire-soft)" stroke="var(--entire)" stroke-width="1.5"/><text x="606" y="212" fill="var(--entire)">4</text>
+        </g>
+        <g font-size="12.5" fill="currentColor" text-anchor="middle" opacity="0.85">
+          <text x="130" y="296">where the session happened</text>
+          <text x="450" y="296">holds everything that was pushed</text>
+          <text x="450" y="314">the website lists branches only</text>
+          <text x="770" y="296">gets code first,</text>
+          <text x="770" y="314">the session on request</text>
+        </g>
+      </svg>
+    </div>
+    <figcaption>The checkpoint is on the remote from the first push. What differs is who displays it: the GitHub website does not, and a plain clone does not bring it down.</figcaption>
+  </figure>
+
+  <ol class="keys">
+    <li><span class="n">1</span><span><code>git push</code> sends your branches, as always.</span></li>
+    <li><span class="n e">2</span><span>During the same push, Entire's <code>pre-push</code> hook sends the checkpoint.</span></li>
+    <li><span class="n">3</span><span><code>git clone</code> or <code>git pull</code> brings the teammate the branches only.</span></li>
+    <li><span class="n e">4</span><span><code>entire checkpoint explain</code> fetches that one checkpoint and shows it.</span></li>
+  </ol>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">Arrows 1 and 2</span>
+    <h2>You push once; two things go up</h2>
+    <p>We typed one ordinary push. The first line of output is Entire, called by git's <code>pre-push</code> hook, sending the checkpoint before git sent the branches.</p>
+  </div>
+<pre><span class="cmd">$ git push -u origin main add-hello-script</span>
+<span class="hit">[entire] Pushing 1 checkpoint ref(s) to origin... done</span>
+ * [new branch]      main -> main
+ * [new branch]      add-hello-script -> add-hello-script</pre>
+  <p class="col">Then we asked the remote to list everything it holds. Three names came back. Two are branches. The third is the checkpoint.</p>
+<pre><span class="cmd">$ git ls-remote origin</span>
+f5ec8003280e  refs/heads/main
+550e33570b03  refs/heads/add-hello-script
+<span class="hit">b101be133538  refs/entire/checkpoints/D3/01M9AJDERN96NP94PBQ3Q1DMD3</span></pre>
+  <p class="col">(The remote listed the folder as <code>D3</code> where both working copies show <code>d3</code>. We have not looked into why.)</p>
+  <div class="note col">
+    <p><strong>This is why the GitHub website shows nothing.</strong> Names starting with <code>refs/heads/</code> are branches, and the website lists those. The checkpoint's name starts with <code>refs/entire/</code>. GitHub stores it, and git will hand it to anyone who asks for it by name, but no page on the site lists it.</p>
+  </div>
+  <div class="col">
+    <h3 class="sub">It is not locked to Entire</h3>
+    <p>Nothing about a checkpoint is encrypted or reserved for Entire's program. We checked with a clone that used git alone: one command fetched the checkpoint, and a second printed your prompts.</p>
+  </div>
+<pre><span class="cmd">$ git fetch origin 'refs/entire/checkpoints/*:refs/entire/checkpoints/*'</span>
+ * [new ref]  refs/entire/checkpoints/D3/01M9AJDERN96NP94PBQ3Q1DMD3
+
+<span class="cmd">$ git show refs/entire/checkpoints/D3/01M9AJDERN96NP94PBQ3Q1DMD3:0/prompt.txt</span>
+<span class="hit">Create hello.py that prints a greeting, and add a "Usage" section to the README.
+
+---
+
+commit this</span></pre>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">Arrow 3</span>
+    <h2>A teammate clones and gets the code and a pointer</h2>
+    <p>We cloned the remote into a fresh folder, as a second person would. The clone has both branches and no checkpoint.</p>
+  </div>
+<pre><span class="cmd">$ git clone &lt;remote&gt; teammate &amp;&amp; cd teammate &amp;&amp; git for-each-ref</span>
+refs/heads/add-hello-script
+refs/heads/main
+refs/remotes/origin/add-hello-script
+refs/remotes/origin/main
+<span class="gap">(no refs/entire/… line: the checkpoint did not come down)</span></pre>
+  <p class="col">What did come down is the commit message, and the commit message carries the checkpoint's ID. That one line is the pointer from the code to the conversation.</p>
+<pre><span class="cmd">$ git log -1</span>
+550e335 Add hello.py greeting script and README usage section
+
+<span class="hit">Entire-Checkpoint: 01M9AJDERN96NP94PBQ3Q1DMD3</span></pre>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">Arrow 4</span>
+    <h2>The teammate asks, and the session arrives</h2>
+    <p>In the teammate's folder we ran Entire's reading commands. It found the ID in the commit message, fetched that checkpoint from the remote, and printed your conversation.</p>
+  </div>
+<pre><span class="cmd">$ entire checkpoint list</span>
+● 01M9AJDERN96NP94PBQ3Q1DMD3  "Create hello.py that prints a greeting, and add a "Usage"..."
+  12-08 15:45 (550e335) Add hello.py greeting script and README usage section
+
+<span class="cmd">$ entire checkpoint explain 01M9AJDERN96NP94PBQ3Q1DMD3</span>
+● Checkpoint 01M9AJDERN96NP94PBQ3Q1DMD3
+  tokens   205k
+  redacted 0 replacements in this session so far
+  commits  550e335 Add hello.py greeting script and README usage section
+
+## Files (2)
+- README.md
+- hello.py
+
+── Transcript ──────────────────────────────
+<span class="hit">[User] Create hello.py that prints a greeting, and add a "Usage" section to the README.</span>
+[Tool] Write: hello.py
+[Tool] Edit: README.md
+[Tool] Bash: Run the greeting script
+[Assistant] Both changes are in place, uncommitted: …
+<span class="hit">[User] commit this</span>
+[Tool] Bash: Create a branch and commit the two files
+[Assistant] Committed as 550e335 on a new branch, add-hello-script …</pre>
+  <p class="col">Afterwards the teammate's folder held the checkpoint too. Listing its references again showed the new line:</p>
+<pre><span class="hit">refs/entire/checkpoints/d3/01M9AJDERN96NP94PBQ3Q1DMD3</span>
+refs/heads/add-hello-script
+refs/heads/main</pre>
+  <p class="col">The teammate never ran <code>entire enable</code> and had none of Entire's git hooks. Reading only needs Entire installed and read access to the repository.</p>
+
+  <div class="card cmds">
+    <h3>The commands your teammate runs</h3>
+    <p>After <code>git clone</code> or <code>git pull</code>, inside the repository:</p>
+<pre><span class="cmd"># see which commits on this branch have a session</span>
+entire checkpoint list
+
+<span class="cmd"># read one, using the ID from the list or from the commit message</span>
+entire checkpoint explain 01M9AJDERN96NP94PBQ3Q1DMD3</pre>
+    <p>Without Entire installed, the two plain git commands in the section above do the same job.</p>
+  </div>
+
+  <div class="col">
+    <h3 class="sub">Does this go into my agent's context?</h3>
+    <p>Not by itself. The data flows the other way: a checkpoint is a copy <em>of</em> your agent's transcript, made by Entire. Reading a checkpoint prints it in your terminal for a person to read. It does not feed it to Claude.</p>
+    <p>An agent can use it if it runs these same commands itself, and Entire has a separate <code>entire session resume</code> command that puts an old transcript back into the agent so the conversation can continue. We have not tried that yet.</p>
+  </div>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">So</span>
+    <h2>Who can see what</h2>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Your…</th><th>On the GitHub website</th><th>Teammate with repo access</th></tr></thead>
+      <tbody>
+        <tr><td>Code and commit messages, with the checkpoint ID</td><td class="yes">Shown</td><td class="yes">Yes, by clone or pull</td></tr>
+        <tr><td>Prompts, the agent's replies, tool calls, files touched, token counts</td><td class="no">Stored, not shown</td><td class="yes">Yes, through Entire or plain git commands</td></tr>
+        <tr><td>Entire's working notes and logs on your machine</td><td class="no">Never uploaded</td><td class="no">No</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="col">
+    <p>Access follows the repository. Anyone who can read the repository can fetch every session pushed to it, even though no web page lists them. In a public repository that is everyone.</p>
+    <p>Entire's own website is their answer to the display gap: sign in, connect the repository, and it shows each commit with its session. That is the one route where the data also goes to Entire's servers.</p>
+  </div>
+</section>
+
+<section class="col">
+  <span class="step">For our own build</span>
+  <h2>Git already worked this way</h2>
+  <p>Git was not changed for Entire, and Entire has no special access. Custom reference folders have been part of git for many years, and other tools use them the same way:</p>
+  <ul class="plain">
+    <li><strong>GitHub</strong> keeps every pull request under <code>refs/pull/&lt;number&gt;/head</code>. Those are also absent from the branch list.</li>
+    <li><strong>Gerrit</strong>, a code review tool, keeps changes under <code>refs/changes/</code>.</li>
+    <li><strong>Git itself</strong> keeps notes attached to commits under <code>refs/notes/</code>.</li>
+  </ul>
+  <p>Entire is a separate company from GitHub. It is led by Thomas Dohmke, GitHub's former chief executive, not its founder. It reused a mechanism any developer can use.</p>
+  <p>So if we build on the same foundation, we follow git's rules and nobody else's. Our tool can save sessions under its own folder, for example <code>refs/&lt;our-name&gt;/</code>, and every git remote will carry them. Whether to use Entire's exact names or our own is an open ticket on our map.</p>
+</section>
+
+<section class="col">
+  <span class="step">Sources</span>
+  <h2>Where to check this yourself</h2>
+  <ul class="plain">
+    <li><strong>Our project:</strong> <a href="https://github.com/arpanhub/entire-clone">github.com/arpanhub/entire-clone</a>, with the plan at <a href="https://github.com/arpanhub/entire-clone/issues/1">Map: capture CLI</a>.</li>
+    <li><strong>Entire's code:</strong> <a href="https://github.com/entireio/cli">github.com/entireio/cli</a>. Its real checkpoints are public at <a href="https://github.com/entireio/cli-checkpoints">github.com/entireio/cli-checkpoints</a>.</li>
+    <li><strong>Entire's documentation:</strong> <a href="https://docs.entire.com">docs.entire.com</a>.</li>
+    <li><strong>Git's own explanation of references:</strong> <a href="https://git-scm.com/book/en/v2/Git-Internals-Git-References">Pro Git, "Git References"</a>.</li>
+    <li><strong>The playground on GitHub</strong> (private, so only you can open these):
+      <ul class="plain">
+        <li><a href="https://github.com/arpanhub/entire-playground">The repository</a></li>
+        <li><a href="https://github.com/arpanhub/entire-playground/commit/550e33570b0341ede819bb138f65bee6b1288b73">The commit</a>, with the <code>Entire-Checkpoint</code> line in its message</li>
+        <li><a href="https://github.com/arpanhub/entire-playground/branches">The branch list</a>: two branches, no checkpoint</li>
+        <li><a href="https://github.com/arpanhub/entire-playground/tree/b101be133538b4e760b1c947dee39119cd788f6d">The checkpoint's files</a>, reached by its commit ID. Open <code>0/prompt.txt</code> to see your prompts.</li>
+      </ul>
+    </li>
+  </ul>
+</section>
+
+<section>
+  <div class="col">
+    <span class="step">Checked on GitHub itself</span>
+    <h2>The same thing on the real GitHub</h2>
+    <p>The steps above used a stand-in remote: a bare git repository in a folder on the same machine. We then pushed the playground to a private GitHub repository and asked GitHub what it holds.</p>
+  </div>
+<pre><span class="cmd">$ git ls-remote github</span>
+550e33570b03  refs/heads/add-hello-script
+f5ec8003280e  refs/heads/main
+<span class="hit">b101be133538  refs/entire/checkpoints/d3/01M9AJDERN96NP94PBQ3Q1DMD3</span>
+
+<span class="cmd">$ gh api repos/arpanhub/entire-playground/branches</span>
+add-hello-script
+main
+<span class="gap">(GitHub's own branch list: no checkpoint)</span></pre>
+  <div class="col">
+    <p>GitHub accepted the checkpoint, stores it, and leaves it out of its branch list. Asked for the checkpoint by its commit ID, GitHub's API returned its message and the contents of <code>0/prompt.txt</code>.</p>
+    <p><strong>One surprise.</strong> Entire did not send the checkpoint to GitHub by itself. It syncs checkpoints to a single remote, and in the playground that was already the stand-in (<code>entire status</code> says "Checkpoints sync to: origin"). We pushed the checkpoint to GitHub with a plain git command. In a normal repository with one remote, GitHub would be that remote.</p>
+    <p><strong>On the website.</strong> We then opened the links under Sources. The commit list for the branch shows three commits and no checkpoint. The commit page shows the <code>Entire-Checkpoint</code> line as plain text, not a link. The checkpoint's files do open when addressed by commit ID, under a warning: "This commit does not belong to any branch on this repository, and may belong to a fork outside of the repository."</p>
+  </div>
+</section>
+
+<footer class="col">
+  Part of the entire-clone learning project. Companion to "How Entire Works". Output is trimmed for length; nothing in it is altered.
+</footer>
+
+</main>
+</body>
+</html>
